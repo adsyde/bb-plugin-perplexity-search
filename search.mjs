@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core';
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import {available,menu,cached} from './catalog.mjs';
+import {available,menu,cached,checkPlan} from './catalog.mjs';
 let selected='search';
 const root = join(process.env.LOCALAPPDATA, 'BB-Search');
 const send = obj => console.log(JSON.stringify({jsonrpc:'2.0', ...obj}));
@@ -19,6 +19,7 @@ async function close(){
 async function ask(text){
   clearTimeout(timer);
   context ??= await open(true);
+  if(text==='/plan')return 'Perplexity Search · '+await checkPlan(context);
   if(!page){
     page=await context.newPage();
     await page.goto('https://www.perplexity.ai/', {waitUntil:'domcontentloaded'});
@@ -30,7 +31,7 @@ async function ask(text){
   if(!/\/search\//.test(page.url())) await search.click();
   if(text==='/models'||text==='/refresh'){
     const list=await menu(page);
-    return list.map(m=>m.name).join('\n')+'\nОбновите список моделей BB.';
+    return 'Perplexity Search · '+await checkPlan(context)+'\n'+list.map(m=>m.name).join('\n')+'\nОбновите список моделей BB.';
   }
   await menu(page,selected);
   const input=page.locator('[contenteditable="true"][role="textbox"]:visible,textarea:visible');
@@ -84,7 +85,7 @@ async function handle({method,id,params:p}){
         });
         reply='Войдите на сайте Perplexity, выберите Search и закройте окно Brave.';
       }else{
-        if(!text||(/^\//.test(text)&&!['/refresh','/models'].includes(text)))throw Error('Text only');
+        if(!text||(/^\//.test(text)&&!['/refresh','/models','/plan'].includes(text)))throw Error('Text only');
         reply=await ask(text);
         timer=setTimeout(close,300000);
       }

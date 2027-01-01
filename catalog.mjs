@@ -1,6 +1,28 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 const file=join(process.env.LOCALAPPDATA,'BB-Search','catalog.json');
+const planFile=join(process.env.LOCALAPPDATA,'BB-Search','plan.json');
+export async function checkPlan(context){
+  const tab=await context.newPage();
+  let plan=null;
+  try{
+    await tab.goto('https://www.perplexity.ai/account/details',{waitUntil:'domcontentloaded',timeout:15000});
+    const badges=tab.locator('section:visible').filter({hasText:/subscription|подписк/i}).locator('span:visible').filter({hasText:/^(?:Perplexity )?(?:Pro|Max|Free|Enterprise(?: Pro| Max)?|Education Pro)$/i});
+    await badges.first().waitFor({timeout:6500});
+    await tab.getByText(/manage.{0,20}subscription|управлен.{0,20}подписк/i).first().waitFor({timeout:4000});
+    if(new URL(tab.url()).origin==='https://www.perplexity.ai'){
+      const current=await badges.evaluateAll(nodes=>nodes.filter(n=>{
+        const section=n.closest('section');
+        return !n.closest('button,a') && section && /manage.{0,20}subscription|управлен.{0,20}подписк/i.test(section.textContent)
+          && !/upgrade|перейти на/i.test(n.parentElement.innerText);
+      }).map(n=>n.innerText));
+      const unique=new Set(current.map(x=>x.trim().replace(/^Perplexity /i,'')));
+      if(unique.size===1)plan=[...unique][0];
+    }
+  }catch(e){if(process.env.BB_SEARCH_DEBUG)console.error(e.name,new URL(tab.url()).pathname)}finally{await tab.close()}
+  writeFileSync(planFile,JSON.stringify({plan,checked:Date.now()}));
+  return plan??'не определён';
+}
 export function parse(rows){
   const list=[];
   for(const row of rows){
@@ -19,7 +41,7 @@ export function cached(){
   try{return JSON.parse(readFileSync(file,'utf8')).filter(x=>x.title)}catch{return []}
 }
 export function available(){
-  const models=cached().map(({name,modelId,locked})=>({name,modelId:locked?'locked-'+modelId:modelId}));
+  const models=cached().filter(m=>!m.locked).map(({name,modelId})=>({name,modelId}));
   return models.length?models:[{modelId:'search',name:'Search · Best'}];
 }
 export async function menu(page,choose){

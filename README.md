@@ -1,6 +1,6 @@
 # Perplexity Search for BB
 
-For dimmed locked rows, right-aligned badges and a Thinking-only filter, install the separate [Search Picker](https://github.com/adsyde/bb-plugin-search-picker). The stock BB menu shows inline labels.
+For dimmed locked rows, right-aligned badges and a Thinking-only filter, install the separate [Search Picker](https://github.com/adsyde/bb-plugin-search-picker). The stock BB menu only lists selectable models. Use /plan to check the current subscription on the [account page](https://www.perplexity.ai/account/details); /refresh also updates the plan. Unrecognized plans are not inferred from locked models.
 
 Experimental Windows x64 ACP adapter, not a standalone BB SDK package. Unofficial. No fallback to Computer. Billing is not verified.
 
