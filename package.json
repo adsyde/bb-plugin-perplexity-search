@@ -1,0 +1,6 @@
+{
+  "name": "bb-plugin-perplexity-search",
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": { "playwright-core": "1.66.0" }
+}
