@@ -1,5 +1,7 @@
 # Perplexity Search for BB
 
+For dimmed locked rows, right-aligned badges and a Thinking-only filter, install the separate [Search Picker](https://github.com/adsyde/bb-plugin-search-picker). The stock BB menu shows inline labels.
+
 Experimental Windows x64 ACP adapter, not a standalone BB SDK package. Unofficial. No fallback to Computer. Billing is not verified.
 
 With BB installed, run `./install.ps1` from PowerShell to set up a local runtime and register Search. Fresh-machine installation is experimental. Downloads [Node LTS](https://nodejs.org/dist/) and [Brave](https://github.com/brave/brave-browser/releases) if absent. No automatic security updates.

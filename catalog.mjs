@@ -19,19 +19,15 @@ export function cached(){
   try{return JSON.parse(readFileSync(file,'utf8')).filter(x=>x.title)}catch{return []}
 }
 export function available(){
-  const models=cached().map(({name,modelId,locked})=>({name:locked?name+' · недоступна':name,modelId}));
+  const models=cached().map(({name,modelId,locked})=>({name,modelId:locked?'locked-'+modelId:modelId}));
   return models.length?models:[{modelId:'search',name:'Search · Best'}];
 }
 export async function menu(page,choose){
+  const label=m=>new RegExp('^'+m.title.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:\\s*(?:Thinking|New))?$','i');
   const trigger=page.locator('button:visible').filter({hasText:/^(Model|Модель|Best|Лучшая)$/i})
     .or(page.locator('button[aria-label*="model" i]:visible,button[aria-label*="модель" i]:visible'));
   let opener=trigger.first();
-  if(!await opener.count()){
-    for(const m of cached()){
-      const btn=page.getByRole('button',{name:m.title,exact:true});
-      if(await btn.count()===1){opener=btn;break}
-    }
-  }
+  if(!await opener.count())opener=page.getByRole('button',{name:cached().map(label).reduce((a,b)=>new RegExp(a.source+'|'+b.source,'i'),/^Model$/i)}).first();
   await opener.click({timeout:5000});
   const items=page.locator('[role="menuitem"]:visible,[role="menuitemradio"]:visible,[role="option"]:visible');
   await items.first().waitFor({timeout:5000});
@@ -47,7 +43,6 @@ export async function menu(page,choose){
   if(!m||m.locked)throw Error('Модель недоступна');
   await items.nth(m.index).click({timeout:4000});
   await items.first().waitFor({state:'hidden',timeout:4000});
-  if(choose!=='search' && !(await opener.textContent({timeout:2000}).catch(()=>''))?.includes(m.title)
-    && !await page.getByRole('button',{name:m.title,exact:true}).isVisible())throw Error('Выбор модели не подтверждён');
+  if(choose!=='search')await page.getByRole('button',{name:label(m)}).first().waitFor({state:'visible',timeout:3500});
   return list;
 }

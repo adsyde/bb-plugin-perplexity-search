@@ -30,7 +30,7 @@ async function ask(text){
   if(!/\/search\//.test(page.url())) await search.click();
   if(text==='/models'||text==='/refresh'){
     const list=await menu(page);
-    return list.map(m=>m.name+(m.locked?' · недоступна':'')).join('\n')+'\nОбновите список моделей BB.';
+    return list.map(m=>m.name).join('\n')+'\nОбновите список моделей BB.';
   }
   await menu(page,selected);
   const input=page.locator('[contenteditable="true"][role="textbox"]:visible,textarea:visible');
@@ -63,7 +63,7 @@ async function handle({method,id,params:p}){
     selected=models.find(m=>m.modelId==='search')?.modelId??models[0].modelId;
     result={sessionId:randomUUID(),models:{currentModelId:selected,availableModels:models}};
   }else if(method==='session/set_model'){
-    if(busy||!available().some(m=>m.modelId===p.modelId)||cached().some(m=>m.modelId===p.modelId&&m.locked))
+    if(busy||p.modelId?.startsWith('locked-')||!available().some(m=>m.modelId===p.modelId)||cached().some(m=>m.modelId===p.modelId&&m.locked))
       return send({id,error:{code:-32602,message:'Model unavailable on this plan'}});
     selected=p.modelId;
   } else if(method==='session/prompt'){
