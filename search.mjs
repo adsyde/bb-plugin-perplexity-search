@@ -2,6 +2,8 @@ import { chromium } from 'playwright-core';
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import {available,menu,cached} from './catalog.mjs';
+let selected='search';
 const root = join(process.env.LOCALAPPDATA, 'BB-Search');
 const send = obj => console.log(JSON.stringify({jsonrpc:'2.0', ...obj}));
 let context, page, busy=false, cancelled=false, timer;
@@ -25,7 +27,12 @@ async function ask(text){
   const search=button(/^(Search|Поиск)$/i);
   await search.waitFor({timeout:12000});
   if(await button(/^(Sign in|Log in|Войти)$/i).isVisible()) throw Error('Sign in via /login first');
-  await search.click();
+  if(!/\/search\//.test(page.url())) await search.click();
+  if(text==='/models'||text==='/refresh'){
+    const list=await menu(page);
+    return list.map(m=>m.name+(m.locked?' · недоступна':'')).join('\n')+'\nОбновите список моделей BB.';
+  }
+  await menu(page,selected);
   const input=page.locator('[contenteditable="true"][role="textbox"]:visible,textarea:visible');
   await input.waitFor({timeout:5000});
   if(new URL(page.url()).origin!=='https://www.perplexity.ai' || /\/computer/.test(page.url()) || cancelled)
@@ -52,7 +59,13 @@ async function handle({method,id,params:p}){
   else if(method==='session/new'){
     if(busy) throw Error('Busy');
     await close();
-    result={sessionId:randomUUID(),models:{currentModelId:'search',availableModels:[{modelId:'search',name:'Search · Best'}]}};
+    const models=available();
+    selected=models.find(m=>m.modelId==='search')?.modelId??models[0].modelId;
+    result={sessionId:randomUUID(),models:{currentModelId:selected,availableModels:models}};
+  }else if(method==='session/set_model'){
+    if(busy||!available().some(m=>m.modelId===p.modelId)||cached().some(m=>m.modelId===p.modelId&&m.locked))
+      return send({id,error:{code:-32602,message:'Model unavailable on this plan'}});
+    selected=p.modelId;
   } else if(method==='session/prompt'){
     if(busy) throw Error('Busy');
     busy=true; cancelled=false;
@@ -62,14 +75,23 @@ async function handle({method,id,params:p}){
       if(text==='/login'){
         await close(); context=await open(false);
         await context.pages()[0].goto('https://www.perplexity.ai/',{waitUntil:'domcontentloaded'});
-        context.once('close',()=>{context=page=undefined});
+        const login=context;
+        login.once('close',async()=>{
+          if(context!==login)return;
+          context=page=undefined;
+          busy=true;
+          try{await ask('/refresh')}catch{}finally{await close();busy=false}
+        });
         reply='Войдите на сайте Perplexity, выберите Search и закройте окно Brave.';
       }else{
-        if(!text)throw Error('Text only');
+        if(!text||(/^\//.test(text)&&!['/refresh','/models'].includes(text)))throw Error('Text only');
         reply=await ask(text);
         timer=setTimeout(close,300000);
       }
-    }catch(e){await close();reply='Search unavailable. Close other Search windows and use /login. '+e.name;}
+    }catch(e){
+      if(process.env.BB_SEARCH_DEBUG)console.error(e.message.split('\n')[0].slice(0,180),e.stack.split('\n').find(s=>s.includes('.mjs:')));
+      await close();reply='Search unavailable. Close other Search windows and use /login. '+e.name;
+    }
     finally{busy=false;}
     if(!cancelled)send({method:'session/update',params:{sessionId:p.sessionId,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:reply}}}});
     result={stopReason:cancelled?'cancelled':'end_turn'};
